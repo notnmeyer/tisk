@@ -1,11 +1,23 @@
 package tui
 
 import (
+	"context"
 	"sort"
+	"strings"
 
+	"github.com/charmbracelet/bubbles/help"
 	"github.com/charmbracelet/bubbles/list"
+	"github.com/charmbracelet/bubbles/viewport"
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/go-task/task/v3"
 	"github.com/go-task/task/v3/taskfile/ast"
+)
+
+type viewState int
+
+const (
+	viewList viewState = iota
+	viewOutput
 )
 
 type taskItem struct {
@@ -20,6 +32,20 @@ func (i taskItem) FilterValue() string { return i.name }
 type Model struct {
 	executor *task.Executor
 	list     list.Model
+	viewport viewport.Model
+	help     help.Model
+	keys     outputKeys
+
+	width, height int
+
+	view     viewState
+	running  bool
+	runName  string
+	runErr   error
+	exitCode int // valid only when running == false and a run has completed
+	output   strings.Builder
+	runCh    chan tea.Msg
+	cancel   context.CancelFunc
 }
 
 func New(executor *task.Executor) Model {
@@ -34,6 +60,9 @@ func New(executor *task.Executor) Model {
 	return Model{
 		executor: executor,
 		list:     l,
+		viewport: viewport.New(0, 0),
+		help:     help.New(),
+		keys:     newOutputKeys(),
 	}
 }
 

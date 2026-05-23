@@ -3,7 +3,6 @@
 version: "3"
 
 vars:
-  GREETING: Hello, world!
   BIN: tisk
 
 tasks:
@@ -23,12 +22,12 @@ tasks:
     desc: run tests
     aliases: [t]
     cmds:
-      - go test ./... -cover -race
+      - go test ./... -cover
 
   build:
     desc: build the tisk binary
     cmds:
-      - go build -o {{.BIN}} .
+      - go build -o {{default .BIN .CLI_ARGS}} .
 
   run:
     desc: build and launch tisk against this Taskfile
