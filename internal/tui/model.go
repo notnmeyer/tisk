@@ -48,9 +48,12 @@ type Model struct {
 	runName  string
 	runErr   error
 	exitCode int // valid only when running == false and a run has completed
-	output   strings.Builder
-	runCh    chan tea.Msg
-	cancel   context.CancelFunc
+	// output is a pointer because strings.Builder is unsafe to copy after
+	// the first write — Bubble Tea returns Model by value on every Update,
+	// which would otherwise trigger Builder.copyCheck() panics.
+	output *strings.Builder
+	runCh  chan tea.Msg
+	cancel context.CancelFunc
 
 	form    form
 	info    info
@@ -80,6 +83,7 @@ func New(executor *task.Executor) Model {
 		keys:     newOutputKeys(),
 		formKeys: newFormKeys(),
 		infoKeys: newInfoKeys(),
+		output:   &strings.Builder{},
 		history:  map[string]map[string]string{},
 	}
 }
