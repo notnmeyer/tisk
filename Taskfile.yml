@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+vars:
+  GREETING: Hello, world!
+  BIN: tisk
+
+tasks:
+  default:
+    desc: run tisk
+    deps: [deps]
+    cmds:
+      - go run main.go
+    silent: true
+
+  deps:
+    desc: install deps
+    cmds:
+      - go mod tidy
+
+  test:
+    desc: run tests
+    aliases: [t]
+    cmds:
+      - go test ./... -cover -race
+
+  build:
+    desc: build the tisk binary
+    cmds:
+      - go build -o {{.BIN}} .
+
+  run:
+    desc: build and launch tisk against this Taskfile
+    deps: [build]
+    cmds:
+      - ./{{.BIN}}
+
+  _private:
+    internal: true
+    desc: an internal task — should not appear in the tisk listing
+    cmds:
+      - echo "you should not see this"

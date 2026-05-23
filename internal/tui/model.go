@@ -1,0 +1,61 @@
+package tui
+
+import (
+	"sort"
+
+	"github.com/charmbracelet/bubbles/list"
+	"github.com/go-task/task/v3"
+	"github.com/go-task/task/v3/taskfile/ast"
+)
+
+type taskItem struct {
+	name string
+	desc string
+}
+
+func (i taskItem) Title() string       { return i.name }
+func (i taskItem) Description() string { return i.desc }
+func (i taskItem) FilterValue() string { return i.name }
+
+type Model struct {
+	executor *task.Executor
+	list     list.Model
+}
+
+func New(executor *task.Executor) Model {
+	items := buildItems(executor.Taskfile.Tasks)
+
+	delegate := list.NewDefaultDelegate()
+	l := list.New(items, delegate, 0, 0)
+	l.Title = "tisk — " + executor.Entrypoint
+	l.SetShowStatusBar(true)
+	l.SetFilteringEnabled(true)
+
+	return Model{
+		executor: executor,
+		list:     l,
+	}
+}
+
+func buildItems(tasks *ast.Tasks) []list.Item {
+	if tasks == nil {
+		return nil
+	}
+
+	var names []string
+	byName := map[string]*ast.Task{}
+	for name, tk := range tasks.All(nil) {
+		if tk.Internal {
+			continue
+		}
+		names = append(names, name)
+		byName[name] = tk
+	}
+	sort.Strings(names)
+
+	items := make([]list.Item, 0, len(names))
+	for _, name := range names {
+		items = append(items, taskItem{name: name, desc: byName[name].Desc})
+	}
+	return items
+}
