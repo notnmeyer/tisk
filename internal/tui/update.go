@@ -28,6 +28,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.KeyMsg:
+		// ctrl+z suspends from any view so the user can `fg` back into tisk.
+		// Bubble Tea puts the terminal in raw mode, which swallows ctrl+z by
+		// default — we have to forward it explicitly via tea.Suspend.
+		if msg.String() == "ctrl+z" {
+			return m, tea.Suspend
+		}
 		switch m.view {
 		case viewList:
 			return m.updateListKeys(msg)
