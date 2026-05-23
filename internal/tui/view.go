@@ -2,22 +2,40 @@ package tui
 
 import (
 	"fmt"
+	"regexp"
+	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/lipgloss"
 )
 
+// templateRefRE matches Go-template variable references like {{.FOO}},
+// {{ .FOO }}, or {{.FOO.Bar}} — anything starting with `.` between {{ }}.
+var templateRefRE = regexp.MustCompile(`\{\{\s*\.[^{}]+?\s*\}\}`)
+
 var (
 	statusOK     = lipgloss.NewStyle().Foreground(lipgloss.Color("42"))  // green
 	statusFail   = lipgloss.NewStyle().Foreground(lipgloss.Color("196")) // red
 	statusActive = lipgloss.NewStyle().Foreground(lipgloss.Color("214")) // amber
+
+	formTitle    = lipgloss.NewStyle().Bold(true)
+	formRequired = lipgloss.NewStyle().Foreground(lipgloss.Color("214"))
+	formOptional = lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
+	formHint     = lipgloss.NewStyle().Foreground(lipgloss.Color("196"))
+	formSection  = lipgloss.NewStyle().Foreground(lipgloss.Color("245")).Bold(true)
+	formCmd      = lipgloss.NewStyle().Foreground(lipgloss.Color("250"))
+	formTplRef   = lipgloss.NewStyle().Foreground(lipgloss.Color("214"))
 )
 
 func (m Model) View() string {
-	if m.view == viewOutput {
+	switch m.view {
+	case viewOutput:
 		return m.outputView()
+	case viewVarInput:
+		return m.formView()
+	default:
+		return m.list.View()
 	}
-	return m.list.View()
 }
 
 func (m Model) outputView() string {
@@ -35,8 +53,6 @@ func (m Model) statusText() string {
 	case m.exitCode > 0:
 		return statusFail.Render(fmt.Sprintf("failed · exit %d", m.exitCode))
 	default:
-		// exitCode == -1: couldn't pull a code from the error chain
-		// (e.g. canceled, parse error, planning failure).
 		return statusFail.Render(fmt.Sprintf("failed: %v", m.runErr))
 	}
 }
@@ -46,4 +62,85 @@ func (m Model) outputBindings() []key.Binding {
 		return []key.Binding{m.keys.Up, m.keys.Down, m.keys.Cancel}
 	}
 	return []key.Binding{m.keys.Up, m.keys.Down, m.keys.Back, m.keys.Quit}
+}
+
+func (m Model) formView() string {
+	var b strings.Builder
+
+	b.WriteString(formTitle.Render(fmt.Sprintf("Run: %s", m.form.taskName)))
+	b.WriteString("\n\n")
+
+	// Field name column width — line them up.
+	width := 0
+	for _, f := range m.form.fields {
+		if l := len(f.name); l > width {
+			width = l
+		}
+	}
+
+	for _, f := range m.form.fields {
+		label := fmt.Sprintf("  %-*s  ", width, f.name)
+		tag := formOptional.Render("(optional)")
+		if f.required {
+			tag = formRequired.Render("(required)")
+		}
+		b.WriteString(label)
+		b.WriteString(f.input.View())
+		b.WriteString("  ")
+		b.WriteString(tag)
+		b.WriteString("\n")
+	}
+
+	if len(m.form.cmds) > 0 {
+		b.WriteString("\n")
+		b.WriteString(formSection.Render("Commands:"))
+		b.WriteString("\n")
+		for _, c := range m.form.cmds {
+			b.WriteString("  ")
+			b.WriteString(highlightTemplateRefs(c))
+			b.WriteString("\n")
+		}
+	}
+
+	if m.form.hint != "" {
+		b.WriteString("\n")
+		b.WriteString(formHint.Render(m.form.hint))
+		b.WriteString("\n")
+	}
+
+	b.WriteString("\n")
+	b.WriteString(m.help.ShortHelpView(m.formBindings()))
+	return b.String()
+}
+
+// highlightTemplateRefs styles any `{{...}}` template reference inside a cmd
+// string. The non-template parts are dimmed; the refs themselves pop in amber
+// so users can spot where their form input lands in the executed command.
+func highlightTemplateRefs(cmd string) string {
+	idx := templateRefRE.FindAllStringIndex(cmd, -1)
+	if len(idx) == 0 {
+		return formCmd.Render(cmd)
+	}
+
+	var b strings.Builder
+	last := 0
+	for _, pair := range idx {
+		start, end := pair[0], pair[1]
+		if start > last {
+			b.WriteString(formCmd.Render(cmd[last:start]))
+		}
+		b.WriteString(formTplRef.Render(cmd[start:end]))
+		last = end
+	}
+	if last < len(cmd) {
+		b.WriteString(formCmd.Render(cmd[last:]))
+	}
+	return b.String()
+}
+
+func (m Model) formBindings() []key.Binding {
+	if len(m.form.fields) > 1 {
+		return []key.Binding{m.formKeys.Submit, m.formKeys.Next, m.formKeys.Prev, m.formKeys.Cancel}
+	}
+	return []key.Binding{m.formKeys.Submit, m.formKeys.Cancel}
 }

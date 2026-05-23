@@ -17,6 +17,7 @@ type viewState int
 
 const (
 	viewList viewState = iota
+	viewVarInput
 	viewOutput
 )
 
@@ -35,6 +36,7 @@ type Model struct {
 	viewport viewport.Model
 	help     help.Model
 	keys     outputKeys
+	formKeys formKeys
 
 	width, height int
 
@@ -46,6 +48,9 @@ type Model struct {
 	output   strings.Builder
 	runCh    chan tea.Msg
 	cancel   context.CancelFunc
+
+	form    form
+	history map[string]map[string]string // per-task last-used var values
 }
 
 func New(executor *task.Executor) Model {
@@ -63,6 +68,8 @@ func New(executor *task.Executor) Model {
 		viewport: viewport.New(0, 0),
 		help:     help.New(),
 		keys:     newOutputKeys(),
+		formKeys: newFormKeys(),
+		history:  map[string]map[string]string{},
 	}
 }
 

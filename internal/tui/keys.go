@@ -10,6 +10,34 @@ type outputKeys struct {
 	Down   key.Binding
 }
 
+type formKeys struct {
+	Submit key.Binding
+	Next   key.Binding
+	Prev   key.Binding
+	Cancel key.Binding
+}
+
+func newFormKeys() formKeys {
+	return formKeys{
+		Submit: key.NewBinding(
+			key.WithKeys("enter"),
+			key.WithHelp("enter", "run"),
+		),
+		Next: key.NewBinding(
+			key.WithKeys("tab"),
+			key.WithHelp("tab", "next field"),
+		),
+		Prev: key.NewBinding(
+			key.WithKeys("shift+tab"),
+			key.WithHelp("shift+tab", "prev field"),
+		),
+		Cancel: key.NewBinding(
+			key.WithKeys("esc"),
+			key.WithHelp("esc", "cancel"),
+		),
+	}
+}
+
 func newOutputKeys() outputKeys {
 	return outputKeys{
 		Back: key.NewBinding(

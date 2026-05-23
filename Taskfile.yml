@@ -26,6 +26,7 @@ tasks:
 
   build:
     desc: build the tisk binary
+    deps: [deps]
     cmds:
       - go build -o {{default .BIN .CLI_ARGS}} .
 

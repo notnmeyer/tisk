@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/go-task/task/v3"
 	taskerrors "github.com/go-task/task/v3/errors"
+	"github.com/go-task/task/v3/taskfile/ast"
 )
 
 type runOutputMsg struct{ chunk string }
@@ -45,13 +46,24 @@ func (w chanWriter) Write(p []byte) (int, error) {
 
 // startRun spawns a goroutine that runs the named task through the executor
 // and returns a Cmd that blocks on the first message. Output flows into ch.
-func startRun(ctx context.Context, e *task.Executor, name string, ch chan tea.Msg) tea.Cmd {
+// vars may be nil; when non-nil it overrides defaults at the call site (same
+// as `task <name> KEY=VALUE` on the CLI).
+//
+// We re-run Setup() with our chanWriter installed because task's internal
+// Logger captures e.Stdout/e.Stderr at Setup time — without this, task's
+// own progress lines (e.g. "task: [build] go build .") would land in the
+// io.Discard writers that Load() installed for the listing phase.
+func startRun(ctx context.Context, e *task.Executor, name string, vars *ast.Vars, ch chan tea.Msg) tea.Cmd {
 	go func() {
 		defer close(ch)
 		w := chanWriter{ch: ch}
 		e.Stdout = w
 		e.Stderr = w
-		err := e.Run(ctx, &task.Call{Task: name})
+		if err := e.Setup(); err != nil {
+			ch <- runDoneMsg{err: err, exitCode: exitCodeFor(err)}
+			return
+		}
+		err := e.Run(ctx, &task.Call{Task: name, Vars: vars})
 		ch <- runDoneMsg{err: err, exitCode: exitCodeFor(err)}
 	}()
 	return waitForMsg(ch)
