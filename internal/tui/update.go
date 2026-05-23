@@ -31,6 +31,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch m.view {
 		case viewList:
 			return m.updateListKeys(msg)
+		case viewInfo:
+			return m.updateInfoKeys(msg)
 		case viewVarInput:
 			return m.updateFormKeys(msg)
 		case viewOutput:
@@ -75,7 +77,7 @@ func (m Model) updateListKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "q", "ctrl+c":
 		return m, tea.Quit
-	case "enter":
+	case "i":
 		sel, ok := m.list.SelectedItem().(taskItem)
 		if !ok {
 			return m, nil
@@ -84,17 +86,85 @@ func (m Model) updateListKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if !ok {
 			return m, nil
 		}
-		if needsForm(t) {
-			m.view = viewVarInput
-			m.form = newForm(sel.name, t, m.history[sel.name])
+		m.view = viewInfo
+		m.info = newInfo(sel.name, t, nil)
+		return m, nil
+	case "enter":
+		sel, ok := m.list.SelectedItem().(taskItem)
+		if !ok {
 			return m, nil
 		}
-		return m.startTask(sel.name, nil)
+		return m.launchTask(sel.name)
 	}
 
 	var cmd tea.Cmd
 	m.list, cmd = m.list.Update(msg)
 	return m, cmd
+}
+
+// launchTask either runs the task immediately or pops the var-input form,
+// depending on whether the task declares requires.vars or references CLI_ARGS.
+// Used from both the list and info views.
+func (m Model) launchTask(name string) (tea.Model, tea.Cmd) {
+	t, ok := m.executor.Taskfile.Tasks.Get(name)
+	if !ok {
+		return m, nil
+	}
+	if needsForm(t) {
+		m.view = viewVarInput
+		m.form = newForm(name, t, m.history[name])
+		return m, nil
+	}
+	return m.startTask(name, nil)
+}
+
+func (m Model) updateInfoKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "q", "ctrl+c":
+		return m, tea.Quit
+	case "esc":
+		return m.popInfo()
+	case "up", "k":
+		m.info.cursorUp()
+		return m, nil
+	case "down", "j":
+		m.info.cursorDown()
+		return m, nil
+	case "i":
+		depName, ok := m.info.selectedDep()
+		if !ok {
+			return m, nil
+		}
+		t, exists := m.executor.Taskfile.Tasks.Get(depName)
+		if !exists {
+			// Dep isn't a task in this file (e.g. external include).
+			return m, nil
+		}
+		newStack := append(append([]string(nil), m.info.stack...), m.info.taskName)
+		m.info = newInfo(depName, t, newStack)
+		return m, nil
+	case "enter":
+		return m.launchTask(m.info.taskName)
+	}
+	return m, nil
+}
+
+// popInfo navigates back one level in the info breadcrumb. With an empty
+// stack we return to the task list.
+func (m Model) popInfo() (tea.Model, tea.Cmd) {
+	if len(m.info.stack) == 0 {
+		m.view = viewList
+		return m, nil
+	}
+	prev := m.info.stack[len(m.info.stack)-1]
+	newStack := m.info.stack[:len(m.info.stack)-1]
+	t, ok := m.executor.Taskfile.Tasks.Get(prev)
+	if !ok {
+		m.view = viewList
+		return m, nil
+	}
+	m.info = newInfo(prev, t, newStack)
+	return m, nil
 }
 
 func (m Model) updateFormKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {

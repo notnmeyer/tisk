@@ -33,9 +33,66 @@ func (m Model) View() string {
 		return m.outputView()
 	case viewVarInput:
 		return m.formView()
+	case viewInfo:
+		return m.infoView()
 	default:
 		return m.list.View()
 	}
+}
+
+func (m Model) infoView() string {
+	var b strings.Builder
+
+	if len(m.info.stack) > 0 {
+		crumbs := append(append([]string(nil), m.info.stack...), m.info.taskName)
+		b.WriteString(formSection.Render("ℹ " + strings.Join(crumbs, " ← ")))
+	} else {
+		b.WriteString(formTitle.Render("ℹ " + m.info.taskName))
+	}
+	b.WriteString("\n")
+	if m.info.desc != "" {
+		b.WriteString(formCmd.Render(m.info.desc))
+		b.WriteString("\n")
+	}
+	b.WriteString("\n")
+
+	if len(m.info.deps) > 0 {
+		b.WriteString(formSection.Render("Deps:"))
+		b.WriteString("\n")
+		for i, dep := range m.info.deps {
+			prefix := "  "
+			line := dep
+			if i == m.info.cursor {
+				prefix = "▸ "
+				line = formTplRef.Render(dep)
+			}
+			b.WriteString(prefix)
+			b.WriteString(line)
+			b.WriteString("\n")
+		}
+		b.WriteString("\n")
+	}
+
+	if len(m.info.cmds) > 0 {
+		b.WriteString(formSection.Render("Commands:"))
+		b.WriteString("\n")
+		for _, c := range m.info.cmds {
+			b.WriteString("  ")
+			b.WriteString(highlightTemplateRefs(c))
+			b.WriteString("\n")
+		}
+		b.WriteString("\n")
+	}
+
+	b.WriteString(m.help.ShortHelpView(m.infoBindings()))
+	return b.String()
+}
+
+func (m Model) infoBindings() []key.Binding {
+	if len(m.info.deps) > 0 {
+		return []key.Binding{m.infoKeys.Up, m.infoKeys.Down, m.infoKeys.Drill, m.infoKeys.Run, m.infoKeys.Back}
+	}
+	return []key.Binding{m.infoKeys.Run, m.infoKeys.Back}
 }
 
 func (m Model) outputView() string {

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/bubbles/help"
+	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
@@ -17,6 +18,7 @@ type viewState int
 
 const (
 	viewList viewState = iota
+	viewInfo
 	viewVarInput
 	viewOutput
 )
@@ -37,6 +39,7 @@ type Model struct {
 	help     help.Model
 	keys     outputKeys
 	formKeys formKeys
+	infoKeys infoKeys
 
 	width, height int
 
@@ -50,6 +53,7 @@ type Model struct {
 	cancel   context.CancelFunc
 
 	form    form
+	info    info
 	history map[string]map[string]string // per-task last-used var values
 }
 
@@ -61,6 +65,12 @@ func New(executor *task.Executor) Model {
 	l.Title = "tisk — " + executor.Entrypoint
 	l.SetShowStatusBar(true)
 	l.SetFilteringEnabled(true)
+	l.AdditionalShortHelpKeys = func() []key.Binding {
+		return []key.Binding{
+			key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "run")),
+			key.NewBinding(key.WithKeys("i"), key.WithHelp("i", "info")),
+		}
+	}
 
 	return Model{
 		executor: executor,
@@ -69,6 +79,7 @@ func New(executor *task.Executor) Model {
 		help:     help.New(),
 		keys:     newOutputKeys(),
 		formKeys: newFormKeys(),
+		infoKeys: newInfoKeys(),
 		history:  map[string]map[string]string{},
 	}
 }

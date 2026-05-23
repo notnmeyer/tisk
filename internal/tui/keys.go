@@ -10,6 +10,39 @@ type outputKeys struct {
 	Down   key.Binding
 }
 
+type infoKeys struct {
+	Up    key.Binding
+	Down  key.Binding
+	Drill key.Binding
+	Run   key.Binding
+	Back  key.Binding
+}
+
+func newInfoKeys() infoKeys {
+	return infoKeys{
+		Up: key.NewBinding(
+			key.WithKeys("up", "k"),
+			key.WithHelp("↑/k", "up"),
+		),
+		Down: key.NewBinding(
+			key.WithKeys("down", "j"),
+			key.WithHelp("↓/j", "down"),
+		),
+		Drill: key.NewBinding(
+			key.WithKeys("i"),
+			key.WithHelp("i", "info on dep"),
+		),
+		Run: key.NewBinding(
+			key.WithKeys("enter"),
+			key.WithHelp("enter", "run"),
+		),
+		Back: key.NewBinding(
+			key.WithKeys("esc"),
+			key.WithHelp("esc", "back"),
+		),
+	}
+}
+
 type formKeys struct {
 	Submit key.Binding
 	Next   key.Binding
